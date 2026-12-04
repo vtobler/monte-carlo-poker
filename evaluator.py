@@ -7,13 +7,14 @@
 # Block 1 - Counting pattern: how often each rank appears, e.g. [3, 2] = full house
 #           -> recognises pair, two pairs, three/four of a kind, full house
 # Block 2 - Flush and straight: same suit? five ranks in a row?
-# Block 3 - The score: (category, tiebreakers)
-#           category: 0 = high card ... 8 = straight flush
-#           tiebreakers: the ranks that decide between equal hands (e.g. the kicker)
-# Block 4 - Best of 7: try all 21 ways to pick 5 of your 7 cards, keep the best score
-# Block 5 - Try it: compare two hands and print who wins
+# Block 3 - Category: 0 = high card ... 8 = straight flush
+# Block 4 - Tiebreakers: the ranks that decide between equal categories (e.g. the kicker)
+# Block 5 - Score: (category, tiebreakers) together; straights use only their top card
+# Block 6 - Best of 7: try all 21 ways to pick 5 of your 7 cards, keep the best score
+# Block 7 - Try it: deal two players and print who wins
 
 from collections import Counter  # a ready-made tool that counts things
+from itertools import combinations  # all ways to choose k items from a list
 
 
 # BLOCK 1: COUNTING PATTERN
@@ -65,20 +66,70 @@ def category(cards):
         return 1   # one pair
     return 0       # high card
 
+# BLOCK 4: TIEBREAKERS
+def tiebreakers(cards):
+    """Return the ranks in order of importance, e.g. [8, 14, 7, 2] for 8 8 A 7 2."""
+    # Step 1: make the piles
+    counts = Counter(rank for rank, suit in cards)
 
-# TRY IT OUT
+    # Step 2: build pairs (pile size, rank) and sort them, biggest first
+    groups = []
+    for rank, count in counts.items():
+        groups.append((count, rank))   # swap: pile size first
+    groups.sort(reverse=True)
+
+    # Step 3: keep only the ranks
+    result = []
+    for count, rank in groups:
+        result.append(rank)
+    return result
+
+# BLOCK 5: SCORE
+def score(cards):
+    """Return (category, tiebreakers). A bigger score means a better hand."""
+    cat = category(cards)        # e.g. 1
+    high = straight_high(cards)  # top card of a straight, or 0
+    tb = tiebreakers(cards)
+
+    if high:                     # it's a straight or a straight flush
+        return (cat, [high])      # only the top card decides
+    return (cat, tb)            # all other hands: the normal tiebreakers
+
+# BLOCK 6: BEST OF 7
+def best_score(seven_cards):
+    """Try all 21 ways to choose 5 of the 7 cards and return the best score."""
+    best = None
+    for five in combinations(seven_cards, 5):
+        s = score(five)
+        if best is None or s > best:
+            best = s
+    return best
+
+# BLOCK 7: TRY IT OUT
 if __name__ == "__main__":
-    tests = {
-        "straight flush":  [(5, "h"), (6, "h"), (7, "h"), (8, "h"), (9, "h")],
-        "four of a kind":  [(7, "s"), (7, "h"), (7, "d"), (7, "c"), (13, "s")],
-        "full house":      [(8, "s"), (8, "h"), (8, "d"), (13, "h"), (13, "c")],
-        "flush":           [(13, "d"), (10, "d"), (8, "d"), (4, "d"), (2, "d")],
-        "straight":        [(6, "s"), (7, "h"), (8, "d"), (9, "c"), (10, "s")],
-        "A-2-3-4-5":       [(14, "c"), (2, "d"), (3, "h"), (4, "s"), (5, "c")],
-        "three of a kind": [(5, "s"), (5, "h"), (5, "d"), (14, "c"), (9, "s")],
-        "two pairs":       [(13, "s"), (13, "d"), (4, "s"), (4, "h"), (11, "c")],
-        "one pair":        [(14, "s"), (14, "d"), (13, "h"), (7, "c"), (2, "s")],
-        "high card":       [(14, "c"), (11, "d"), (8, "s"), (5, "h"), (3, "c")],
-    }
-    for name, cards in tests.items():
-        print(name, "->", category(cards))
+    import random
+    from cards import make_deck, deal, cards_to_text
+
+    deck = make_deck()
+    random.shuffle(deck)
+    me = deal(deck, 2)
+    opponent = deal(deck, 2)
+    board = deal(deck, 5)
+
+    my_score = best_score(me + board)
+    opp_score = best_score(opponent + board)
+
+    print("Board:   ", cards_to_text(board))
+    print("Me:      ", cards_to_text(me), "->", my_score)
+    print("Opponent:", cards_to_text(opponent), "->", opp_score)
+
+    if my_score > opp_score:
+        print("I win!")
+    elif my_score < opp_score:
+        print("Opponent wins.")
+    else:
+        print("Split pot.")
+    
+
+
+
