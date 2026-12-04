@@ -35,4 +35,11 @@ def equity(my_cards, board, trials):
             wins += 0.5               # a split pot counts as half a win
 
     # Step 3: the win chance
-    return wins / trials 
+    return wins / trials
+
+
+if __name__ == "__main__":
+    print("A♠ A♥ preflop:", equity([(14, "s"), (14, "h")], [], 1000))
+    print("7♣ 2♦ preflop:", equity([(7, "c"), (2, "d")], [], 1000))
+    print("K♥ 9♣ on Q♣ 5♣ 8♥ 8♠:",
+          equity([(13, "h"), (9, "c")], [(12, "c"), (5, "c"), (8, "h"), (8, "s")], 1000))
