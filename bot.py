@@ -20,17 +20,27 @@ def decide(my_cards, board, pot, to_call, trials=1000):
     # Step 2: nobody has bet, so checking is free
     if to_call == 0:
         if win > 0.6:
-            return "raise"
-        return "check"
+            return "raise", win
+        return "check", win
 
     # Step 3: someone has bet, so compare with the pot odds
     need = to_call / (pot + to_call)   # what I pay / pot after I pay
     if win < need:
-        return "fold"
+        return "fold", win
     if win > 0.65:
-        return "raise"
-    return "call"
+        return "raise", win
+    return "call", win
 
+
+def raise_size(win, pot):
+    # rules: all-in / pot / half the pot / minimum (0)
+    if win > 0.9:
+        return 10000
+    if win > 0.85:
+        return pot
+    if win > 0.75 :
+        return pot // 2
+    return 0
 
 if __name__ == "__main__":
     print(decide([(14, "s"), (14, "h")], [], pot=3, to_call=1))
