@@ -6,7 +6,7 @@ Nothing here changes your bot: it only calls your functions and checks the answe
 """
 import time
 
-from config import TRIALS
+from config import TRIALS, OPPONENTS
 from equity import equity
 from bot import TABLE, preflop_key, equity_range, raise_size, decide
 
@@ -76,15 +76,24 @@ check_true("nobody bet -> never fold", answer[0] in ("check", "raise"), answer)
 answer = decide(aj, flop, 100, 40, careful=True)
 check_true("careful=True still gives 2 things", len(answer) == 2, answer)
 
-print("--- 6. to_tuple in", TRANSLATOR + ".py ---")
+print("--- 6. format: several opponents, survival mode ---")
+one = equity(aa, [], 2000)
+five = equity(aa, [], 2000, opponents=5)
+check_true("AA vs 5 opponents wins less than vs 1", five < one - 0.2, f"vs 1: {one}, vs 5: {five}")
+answer = decide(aa, [], 75, 25, opponents=5)
+check_true("decide with 5 opponents still gives 2 things", len(answer) == 2, answer)
+check("survival mode: 0.95 is NOT all-in", raise_size(0.95, 20, survival=True), 20)
+check("normal mode: 0.95 IS all-in", raise_size(0.95, 20, survival=False), 10000)
+
+print("--- 7. to_tuple in", TRANSLATOR + ".py ---")
 translator = __import__(TRANSLATOR)
 for card, expected in CARD_TESTS:
     check(f"to_tuple({card})", translator.to_tuple(card), expected)
 
-print("--- 7. speed (time limit!) ---")
+print("--- 8. speed (time limit!) ---")
 start = time.time()
 for _ in range(10):
     decide(aj, flop, 100, 40, trials=TRIALS, careful=True)
 slowest_guess = (time.time() - start) / 10
-print(f"      one decision takes about {slowest_guess:.3f} s with TRIALS = {TRIALS}")
+print(f"      one decision takes about {slowest_guess:.3f} s with TRIALS = {TRIALS}, OPPONENTS = {OPPONENTS}")
 print("      keep this well under the game's time limit (about half of it)")

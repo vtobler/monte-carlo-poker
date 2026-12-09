@@ -1,35 +1,40 @@
 """Bot brain: decide fold, check, call or raise, and how many chips to raise.
 
 CONTENTS
-  1. TABLE          the preflop table, loaded from preflop.json (169 starting hands)
+  1. TABLE          the preflop table, loaded from preflop.json (169 hands, vs 1 opponent)
   2. preflop_key    my 2 cards -> table key, e.g. "14,13,s"
-  3. equity_range   my win chance when the opponent only holds strong hands
+  3. equity_range   my win chance when the (first) opponent only holds strong hands
   4. raise_size     win chance -> chips to raise (all-in / pot / half pot / 0)
   5. decide         the decision: returns (choice, chips)
-                    win:  preflop -> TABLE
+                    win:  preflop heads-up -> TABLE
+                          preflop multi-way -> equity (the table is only for 1 opponent)
                           careful opponent bets -> equity_range
                           otherwise -> equity
                     then: nobody bet -> raise or check
                           someone bet -> fold / raise / call (pot odds)
-  6. tests          run with: python bot.py
+  6. tests          run with: python bot.py  (or python tests.py for all tests)
 """
+
 import json
 import random
+
 from cards import make_deck
 from evaluator import best_score
 from equity import equity
-from config import ALL_IN_WIN, ALL_IN_AMOUNT, POT_WIN, HALF_POT_WIN, TRIALS, BIG_BET, RANGE_MIN, RANGE_MIN_BIG
-from config import RAISE_FREE, RAISE_BET
+from config import TRIALS, OPPONENTS, SURVIVAL
+from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
+from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT
 
+# 1. the preflop table
 TABLE = json.load(open("preflop.json"))
 
+
+# 2. my 2 cards -> table key
 def preflop_key(cards):
     (rank0, suit0), (rank1, suit1) = cards
-
     high = max(rank0, rank1)
     low = min(rank0, rank1)
-
-    if rank0 == rank1:
+    if high == low:
         key = str(high) + "," + str(low) + ",p"
     elif suit0 == suit1:
         key = str(high) + "," + str(low) + ",s"
@@ -37,35 +42,38 @@ def preflop_key(cards):
         key = str(high) + "," + str(low) + ",o"
     return key
 
-def equity_range(my_cards, board, trials, min_strength):
-    """Return my win chance (0 to 1) against one careful opponent hand."""
-    # Step 1: deck without the known cards
+
+# 3. win chance when the opponent who bet only holds strong hands
+def equity_range(my_cards, board, trials, min_strength, opponents=1):
+    """Like equity, but opponent 0 (the one who bet) only gets hands >= min_strength.
+    Any other opponents get random hands."""
     known = my_cards + board
     deck = [card for card in make_deck() if card not in known]
-    missing = 5 - len(board)          # how many board cards are still to come
+    missing = 5 - len(board)
 
-    # Step 2: simulate
     wins = 0
     for _ in range(trials):
-        for _ in range(30):
+        # reshuffle until opponent 0 has a strong enough hand (max 30 tries)
+        for _try in range(30):
             random.shuffle(deck)
             if TABLE[preflop_key(deck[0:2])] >= min_strength:
                 break
-        opponent = deck[0:2]                      # 2 random cards for the opponent
-        full_board = board + deck[2:2 + missing]  # complete the board to 5 cards
+        opponent_hands = [deck[2 * i: 2 * i + 2] for i in range(opponents)]
+        start = 2 * opponents
+        full_board = board + deck[start:start + missing]
 
         my_score = best_score(my_cards + full_board)
-        opp_score = best_score(opponent + full_board)
-        if my_score > opp_score:
+        best_opp = max(best_score(hand + full_board) for hand in opponent_hands)
+        if my_score > best_opp:
             wins += 1
-        elif my_score == opp_score:
-            wins += 0.5               # a split pot counts as half a win
-
-    # Step 3: the win chance
+        elif my_score == best_opp:
+            wins += 0.5
     return wins / trials
 
-def raise_size(win, pot):
-    if win >= ALL_IN_WIN:
+
+# 4. win chance -> chips to raise ON TOP
+def raise_size(win, pot, survival=SURVIVAL):
+    if win > ALL_IN_WIN and not survival:   # survival mode: never all-in
         return ALL_IN_AMOUNT
     elif win > POT_WIN:
         return pot
@@ -73,18 +81,22 @@ def raise_size(win, pot):
         return pot // 2
     return 0
 
-def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False):
+
+# 5. the decision
+def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False, opponents=OPPONENTS):
     # Step 1: my win chance
-    if board == []:
+    if board == [] and opponents == 1:
         win = TABLE[preflop_key(my_cards)]
+    elif board == []:
+        win = equity(my_cards, board, trials, opponents)
     elif to_call > 0 and careful:
         if to_call > pot * BIG_BET:
             min_strength = RANGE_MIN_BIG
         else:
             min_strength = RANGE_MIN
-        win = equity_range(my_cards, board, trials, min_strength)
+        win = equity_range(my_cards, board, trials, min_strength, opponents)
     else:
-        win = equity(my_cards, board, trials)
+        win = equity(my_cards, board, trials, opponents)
 
     # Step 2: nobody has bet, so checking is free
     if to_call == 0:
@@ -94,9 +106,15 @@ def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False):
 
     # Step 3: someone has bet
     need = to_call / (pot + to_call)    # pot odds: what I pay / pot after I pay
-    if win < need:                      # 1. too expensive? → fold (ALWAYS check this first)
+    if win < need:                      # 1. too expensive? -> fold (always check this first)
         return "fold", 0
-    if win > RAISE_BET:                 # 2. worth paying, and very strong? → raise
+    if win > RAISE_BET:                 # 2. worth paying, and very strong? -> raise
         return "raise", raise_size(win, pot)
-    return "call", 0                    # 3. worth paying, but not very strong → call
+    return "call", 0                    # 3. worth paying, but not very strong -> call
 
+
+# 6. quick tests (python tests.py has all of them)
+if __name__ == "__main__":
+    print(preflop_key([(13, "h"), (14, "h")]))                       # 14,13,s
+    print(decide([(14, "s"), (14, "h")], [], pot=75, to_call=25))    # ('raise', ...)
+    print(decide([(14, "s"), (14, "h")], [], pot=75, to_call=25, opponents=5))
