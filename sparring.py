@@ -677,6 +677,8 @@ def hero(kind, opponents=None):
         return MyBot("Held: locker", LOOSE, opponents)
     if kind == "aktiv":
         return MyBot("Mein Bot (aktiv)", None, opponents, active=True)
+    if kind == "locker-aktiv":
+        return MyBot("Held: locker (aktiv)", LOOSE, opponents, active=True)
     return MyBot("Mein Bot", None, opponents)
 
 
@@ -838,7 +840,7 @@ def run_table(hands, kind="normal", per_table=50):
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in ("feld", "tisch"):
     count = int(sys.argv[2]) if len(sys.argv) > 2 else (1500 if sys.argv[1] == "feld" else 3000)
-    kind = sys.argv[3] if len(sys.argv) > 3 else "normal"       # "normal" or "locker"
+    kind = sys.argv[3] if len(sys.argv) > 3 else "normal"       # normal, locker, aktiv, locker-aktiv
     if sys.argv[1] == "feld":
         run_field(count, kind)
     else:
