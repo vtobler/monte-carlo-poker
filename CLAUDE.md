@@ -39,6 +39,14 @@ KI ist erlaubt, aber ich muss jede Zeile erklären können, falls ich gewinne.
 - `vor-locker`: mit active-opponents, alte Raise-Zahlen → `git checkout vor-locker`
 - `vor-locker-aktiv`: Bot ohne beide Änderungen → `git checkout vor-locker-aktiv`
 - Vor jeder Runde ein neues Tag: `git tag runde-1` und `git push origin runde-1`
+- Reserve-Branch `anti-bluff`, bringt laut Sparring kaum etwas (Schwelle 0.6 wird selten
+  erreicht). Nur nutzen, wenn ein Gegner extrem oft setzt. Aktivieren:
+  1. `git switch anti-bluff` und `git pull`
+  2. In config.py: `LOOSEN_VS_AGGRO = True`
+  3. Im Übersetzer, neben `careful`:
+     `aggressive = self.turns > 0 and self.opp_bets / self.turns > AGGRO_LIMIT`
+     und `decide(..., careful=careful, aggressive=aggressive)`
+  4. `python tests.py`, dann ein Probespiel. Zurück: `git switch main`
 
 ## Codewörter
 - `REGEL: …` → Analyse: was ändert sich strategisch und im Code, welche Schalter in config.py

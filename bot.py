@@ -18,6 +18,7 @@ CONTENTS
 """
 
 import json
+import os
 import random
 
 from cards import make_deck
@@ -28,8 +29,9 @@ from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
 from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT
 
 # 1. the preflop table (and the push/fold chart for short stacks)
-TABLE = json.load(open("preflop.json"))
-PUSHFOLD = json.load(open("pushfold.json"))   # {"10": {"push": [...keys], "call": [...keys]}, ...}
+HERE = os.path.dirname(os.path.abspath(__file__))   # the folder where bot.py is (works from anywhere)
+TABLE = json.load(open(os.path.join(HERE, "preflop.json")))
+PUSHFOLD = json.load(open(os.path.join(HERE, "pushfold.json")))   # {"10": {"push": [...], "call": [...]}, ...}
 
 
 # 2. my 2 cards -> table key
