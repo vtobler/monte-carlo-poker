@@ -107,6 +107,7 @@ def betting_round(bots, holes, board, stacks, street_bet, pot, first, street, bu
             "max_raise": max_raise if can_raise else 0,
             "button": current == button,
             "history": view(history, current),
+            "active_opponents": 1,                    # heads-up: always 1
         }
         action, amount, reason = ask(bots[current], state)
         history.append((current, street, action, amount, reason))
@@ -177,24 +178,25 @@ def play_hand(bots, deck, button):
 # 3. My bot: decide() from bot.py, with the same tracking and raise rules as captain.py
 # ---------------------------------------------------------------------------
 class MyBot:
-    def __init__(self, name="Mein Bot", settings=None, opponents=None):
+    def __init__(self, name="Mein Bot", settings=None, opponents=None, active=False):
         self.name = name
         self.settings = settings or {}    # other numbers than config.py (for the variants)
         self.opponents = opponents        # None = OPPONENTS from config.py (5-player table: 4)
+        self.active = active              # True = only count opponents still in the hand
         self.turns = 0
         self.opp_bets = 0
 
-    def brain(self, cards, board, pot, to_call, careful):
+    def brain(self, cards, board, pot, to_call, careful, opponents):
         """Call decide(). For the variants: use other numbers, then put the old ones back."""
         old = {}
         for name, value in self.settings.items():
             old[name] = getattr(bot, name)
             setattr(bot, name, value)
         try:
-            if self.opponents is None:
+            if opponents is None:
                 return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful)
             return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful,
-                          opponents=self.opponents)
+                          opponents=opponents)
         finally:
             for name, value in old.items():
                 setattr(bot, name, value)
@@ -208,7 +210,10 @@ class MyBot:
                 self.opp_bets += 1
         careful = self.turns > 0 and self.opp_bets / self.turns < AGGRESSION_LIMIT
 
-        choice, amount = self.brain(s["hole"], s["board"], s["pot"], to_call, careful)
+        opponents = self.opponents
+        if self.active and opponents is not None:           # new: only the ones still in
+            opponents = bot.opponents_in_hand(s["active_opponents"], opponents)
+        choice, amount = self.brain(s["hole"], s["board"], s["pot"], to_call, careful, opponents)
 
         if choice == "raise":
             if "raise" in s["legal"]:
@@ -668,6 +673,8 @@ def hero(kind, opponents=None):
     """Who plays as "me": my bot as it is, or the locker variant (for comparing)."""
     if kind == "locker":
         return MyBot("Held: locker", LOOSE, opponents)
+    if kind == "aktiv":
+        return MyBot("Mein Bot (aktiv)", None, opponents, active=True)
     return MyBot("Mein Bot", None, opponents)
 
 
@@ -755,6 +762,7 @@ def play_table_hand(bots, button):
                 "legal": legal, "min_raise": min(MIN_RAISE, max_raise) if can_raise else 0,
                 "max_raise": max_raise if can_raise else 0, "button": current == button,
                 "history": view(history, current),
+                "active_opponents": len(others),      # opponents who have not folded
             }
             action, amount, reason = ask(bots[current], state)
             history.append((current, street, action, amount, reason))

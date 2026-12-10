@@ -3,6 +3,7 @@
 # --- Format of the game (set these on Friday!) ---
 OPPONENTS = 1            # how many opponents are in the hand (1 = heads-up)
 SURVIVAL = False         # True = tournament where busting is fatal: never go all-in
+ACTIVE_OPPONENTS = True  # True = at a table, only count opponents still in the hand (heads-up: no change)
 
 # --- Monte Carlo trials ---
 TRIALS = 500            # trials per decision (depends on the time limit! check with tests.py)

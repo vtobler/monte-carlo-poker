@@ -8,7 +8,7 @@ import time
 
 from config import TRIALS, OPPONENTS
 from equity import equity
-from bot import TABLE, preflop_key, equity_range, raise_size, decide, pushfold_move
+from bot import TABLE, preflop_key, equity_range, raise_size, decide, pushfold_move, opponents_in_hand
 
 # ---- CHANGE THESE 2 THINGS FOR EACH KIT --------------------------------
 TRANSLATOR = "captain"          # the name of your translator file, without .py
@@ -84,6 +84,11 @@ answer = decide(aa, [], 75, 25, opponents=5)
 check_true("decide with 5 opponents still gives 2 things", len(answer) == 2, answer)
 check("survival mode: 0.95 is NOT all-in", raise_size(0.95, 20, survival=True), 20)
 check("normal mode: 0.95 IS all-in", raise_size(0.95, 20, survival=False), 10000)
+check("table of 4: 2 still in -> 2", opponents_in_hand(2, seats=4), 2)
+check("table of 4: never more than the seats", opponents_in_hand(6, seats=4), 4)
+check("table of 4: never less than 1", opponents_in_hand(0, seats=4), 1)
+check("heads-up: always 1", opponents_in_hand(1, seats=1), 1)
+check("heads-up: always 1 (even with a wrong count)", opponents_in_hand(3, seats=1), 1)
 
 print("--- 7. push/fold chart ---")
 check("AA at 10 BB: push", pushfold_move(aa, 10, False), "push")

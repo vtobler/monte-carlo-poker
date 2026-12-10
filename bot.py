@@ -12,6 +12,7 @@ CONTENTS
                           otherwise -> equity
                     then: nobody bet -> raise or check
                           someone bet -> fold / raise / call (pot odds)
+  5b. opponents_in_hand  at a table: only count opponents who have not folded
   6. pushfold_move  short stacks: all-in or fold (or call/fold vs an all-in), from pushfold.json
   7. tests          run with: python bot.py  (or python tests.py for all tests)
 """
@@ -22,7 +23,7 @@ import random
 from cards import make_deck
 from fast7 import score7   # fast version of evaluator.best_score (same results)
 from equity import equity
-from config import TRIALS, OPPONENTS, SURVIVAL
+from config import TRIALS, OPPONENTS, SURVIVAL, ACTIVE_OPPONENTS
 from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
 from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT
 
@@ -113,6 +114,15 @@ def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False, opponent
     if win > RAISE_BET:                 # 2. worth paying, and very strong? -> raise
         return "raise", raise_size(win, pot)
     return "call", 0                    # 3. worth paying, but not very strong -> call
+
+
+# 5b. at a table: how many opponents should decide() simulate?
+def opponents_in_hand(still_in, seats=OPPONENTS):
+    """still_in: opponents who have not folded yet. seats: opponents at the table.
+    Heads-up (seats = 1) always gives 1, so nothing changes there."""
+    if not ACTIVE_OPPONENTS:            # switch off -> old behaviour: always all seats
+        return seats
+    return max(1, min(still_in, seats))
 
 
 # 6. short stacks: the game-theory push/fold chart (heads-up)
