@@ -2,6 +2,8 @@
 
 Run:   python sparring.py                 all opponents, 3000 hands each
        python sparring.py 600 Rivale      only the Rival, 600 hands
+       python sparring.py feld            heads-up vs the whole field, 1500 hands per type
+       python sparring.py tisch           5-player tables with opponents from the field, 3000 hands
 
 This file does NOT change my bot. It only calls decide() from bot.py.
 
@@ -12,15 +14,21 @@ CONTENTS
   4. Opponents      Anchor, Gale (old ones), Mirror, Smart tight / loose, Rival
   5. Match          3000 hands, the same cards twice with swapped seats
   6. Report         table (chips per 100 hands) + where I lose against the Rival
+  7. Field          50% simple, 30% improved, 20% strong opponents; heads-up and 5-player
+                    table; a Guard counts crashes, illegal moves and thinking time
 """
 
 import math
 import random
 import sys
+import time
+import traceback
+from multiprocessing import Pool
 
 import bot
 from bot import decide, TABLE, preflop_key
 from cards import make_deck
+from equity import equity
 from fast7 import score7
 from config import AGGRESSION_LIMIT, TRIALS
 
@@ -168,9 +176,10 @@ def play_hand(bots, deck, button):
 # 3. My bot: decide() from bot.py, with the same tracking and raise rules as captain.py
 # ---------------------------------------------------------------------------
 class MyBot:
-    def __init__(self, name="Mein Bot", settings=None):
+    def __init__(self, name="Mein Bot", settings=None, opponents=None):
         self.name = name
         self.settings = settings or {}    # other numbers than config.py (for the variants)
+        self.opponents = opponents        # None = OPPONENTS from config.py (5-player table: 4)
         self.turns = 0
         self.opp_bets = 0
 
@@ -181,7 +190,10 @@ class MyBot:
             old[name] = getattr(bot, name)
             setattr(bot, name, value)
         try:
-            return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful)
+            if self.opponents is None:
+                return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful)
+            return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful,
+                          opponents=self.opponents)
         finally:
             for name, value in old.items():
                 setattr(bot, name, value)
@@ -519,7 +531,299 @@ def where_i_lose(records):
     print(f"  Bei {folded_better / max(my_folds, 1):.0%} meiner Folds hätte ich am Ende gewonnen.")
 
 
-if __name__ == "__main__":
+# ---------------------------------------------------------------------------
+# 7. Field simulation: a mix of opponents, like at the Cup (my guess)
+# ---------------------------------------------------------------------------
+class PotOdds:
+    """A simple AI bot: Monte Carlo win chance (vs 1 random hand) + pot odds."""
+    def __init__(self, name, raise_at, bet_size, bluff=0.0, trials=200):
+        self.name = name
+        self.raise_at = raise_at      # raise from this win chance
+        self.bet_size = bet_size      # bet this part of the pot
+        self.bluff = bluff            # after the flop: bet without a hand this often
+        self.trials = trials
+
+    def act(self, s):
+        win = equity(s["hole"], s["board"], self.trials)
+        legal, pot, to_call = s["legal"], s["pot"], s["to_call"]
+        if to_call == 0:
+            if "raise" in legal and win > self.raise_at:
+                return "raise", legal_amount(s, pot * self.bet_size), "value"
+            if "raise" in legal and s["board"] != [] and random.random() < self.bluff:
+                return "raise", legal_amount(s, pot * self.bet_size), "bluff"
+            return "check", 0
+        need = to_call / (pot + to_call)
+        if win < need:
+            return "fold", 0
+        if "raise" in legal and win > self.raise_at + 0.1:
+            return "raise", legal_amount(s, (pot + to_call) * self.bet_size), "value"
+        return "call", 0
+
+
+class Station:
+    """Calling Station: never raises, never folds."""
+    def __init__(self):
+        self.name = "Calling Station"
+
+    def act(self, s):
+        return ("call", 0) if "call" in s["legal"] else ("check", 0)
+
+
+# (group, name, weight): 50% simple, 30% small improvements, 20% strong
+FIELD = [
+    ("einfach", "PotOdds einfach", 0.5 / 3),
+    ("einfach", "PotOdds aggressiv", 0.5 / 3),
+    ("einfach", "Calling Station", 0.5 / 3),
+    ("verbessert", "Smart eng", 0.1),
+    ("verbessert", "Smart locker", 0.1),
+    ("verbessert", "PotOdds + Bluff", 0.1),
+    ("stark", "Rivale", 0.1),
+    ("stark", "Spiegel", 0.1),
+]
+
+
+def build(name, opponents=None):
+    """Make a new opponent. opponents=4 at the 5-player table (for the copies of my bot)."""
+    if name == "PotOdds einfach":
+        return PotOdds(name, raise_at=0.70, bet_size=0.5)
+    if name == "PotOdds aggressiv":
+        return PotOdds(name, raise_at=0.60, bet_size=1.0)
+    if name == "Calling Station":
+        return Station()
+    if name == "Smart eng":
+        return MyBot(name, TIGHT, opponents)
+    if name == "Smart locker":
+        return MyBot(name, LOOSE, opponents)
+    if name == "PotOdds + Bluff":
+        return PotOdds(name, raise_at=0.65, bet_size=0.66, bluff=0.25)
+    if name == "Rivale":
+        return Rival()
+    if name == "Spiegel":
+        return MyBot(name, None, opponents)
+    raise ValueError(name)
+
+
+class Guard:
+    """Wraps a bot and counts: decisions, crashes, illegal moves, thinking time."""
+    def __init__(self, player):
+        self.player = player
+        self.name = player.name
+        self.stats = {"decisions": 0, "crashes": 0, "illegal": 0, "slow": 0, "max_ms": 0.0, "error": ""}
+
+    def act(self, s):
+        self.stats["decisions"] += 1
+        start = time.perf_counter()
+        try:
+            answer = self.player.act(s)
+        except Exception:
+            self.stats["crashes"] += 1
+            self.stats["error"] = self.stats["error"] or traceback.format_exc()
+            answer = ("fold", 0)
+        ms = (time.perf_counter() - start) * 1000
+        self.stats["max_ms"] = max(self.stats["max_ms"], ms)
+        self.stats["slow"] += ms > 300                # 0.3 s, the limit of kit 7
+        action, amount = answer[0], answer[1]
+        if (action not in s["legal"] or not isinstance(amount, int)
+                or (action == "raise" and not s["min_raise"] <= amount <= s["max_raise"])):
+            self.stats["illegal"] += 1
+        return answer
+
+    def end_hand(self, history):
+        if hasattr(self.player, "end_hand"):
+            self.player.end_hand(history)
+
+
+def add_stats(total, name, stats):
+    """Add up the Guard counts of all runs, per bot name."""
+    old = total.setdefault(name, {"decisions": 0, "crashes": 0, "illegal": 0,
+                                  "slow": 0, "max_ms": 0.0, "error": ""})
+    for key in ("decisions", "crashes", "illegal", "slow"):
+        old[key] += stats[key]
+    old["max_ms"] = max(old["max_ms"], stats["max_ms"])
+    old["error"] = old["error"] or stats["error"]
+
+
+def print_checks(total):
+    print(f"\nKontrolle: {'Bot':<18}{'Entscheid.':>11}{'Abstürze':>10}{'ungültig':>10}"
+          f"{'max ms':>8}{'> 0.3 s':>9}")
+    for name, st in total.items():
+        print(f"           {name:<18}{st['decisions']:>11}{st['crashes']:>10}{st['illegal']:>10}"
+              f"{st['max_ms']:>8.0f}{st['slow']:>9}")
+    for name, st in total.items():
+        if st["error"]:
+            print(f"\nErster Absturz von {name}:\n{st['error']}")
+
+
+def summary(values):
+    """Chips per 100 hands and the 95% uncertainty, from one result per hand."""
+    n = len(values)
+    mean = sum(values) / n
+    var = sum((x - mean) ** 2 for x in values) / (n - 1)
+    return mean * 100, 1.96 * math.sqrt(var / n) * 100
+
+
+# ---- heads-up against every type of the field ----
+def field_worker(job):
+    """One heads-up match (runs in its own process, so all types play at the same time)."""
+    name, hands = job
+    me, opponent = Guard(MyBot()), Guard(build(name))
+    pair_results, _ = match(me, opponent, hands)
+    return name, pair_results, me.stats, opponent.stats
+
+
+def run_field(hands_per_type):
+    print(f"FELD heads-up: {hands_per_type} Hände pro Gegnertyp\n")
+    with Pool() as pool:
+        results = pool.map(field_worker, [(name, hands_per_type) for _, name, _ in FIELD])
+    checks = {}
+    print(f"{'Gruppe':<12}{'Gegner':<19}{'Gewicht':>8}{'Chips/100':>11}{'BB/100':>9}{'+/- (95%)':>11}")
+    groups = {}
+    for (group, name, weight), (_, pairs, my_stats, opp_stats) in zip(FIELD, results):
+        chips, error = per_100(pairs)
+        print(f"{group:<12}{name:<19}{weight:>8.0%}{chips:>+11.0f}{chips / BIG_BLIND:>+9.1f}{error:>11.0f}")
+        groups.setdefault(group, []).append((weight, chips, error))
+        add_stats(checks, "Mein Bot", my_stats)
+        add_stats(checks, name, opp_stats)
+
+    # average weighted by how often each type appears (uncertainties add like this, too)
+    print()
+    for label, rows in list(groups.items()) + [("FELD gesamt", sum(groups.values(), []))]:
+        total_weight = sum(w for w, _, _ in rows)
+        chips = sum(w * c for w, c, _ in rows) / total_weight
+        error = math.sqrt(sum((w * e) ** 2 for w, _, e in rows)) / total_weight
+        print(f"{'Durchschnitt ' + label:<39}{chips:>+11.0f}{chips / BIG_BLIND:>+9.1f}{error:>11.0f}")
+    print_checks(checks)
+
+
+# ---- 5-player table ----
+def play_table_hand(bots, button):
+    """One hand at a table with len(bots) players. Returns the chips each seat won."""
+    n = len(bots)
+    deck = make_deck()
+    random.shuffle(deck)
+    holes = [deck[2 * i: 2 * i + 2] for i in range(n)]
+    all_board = deck[2 * n: 2 * n + 5]
+    stacks = [STACK] * n
+    folded = [False] * n
+    history = []
+    pot = 0
+    small, big = (button + 1) % n, (button + 2) % n
+    street_bet = [0] * n
+    for seat, blind in ((small, SMALL_BLIND), (big, BIG_BLIND)):
+        stacks[seat] -= blind
+        street_bet[seat] = blind
+        pot += blind
+
+    for street, n_cards in (("preflop", 0), ("flop", 3), ("turn", 4), ("river", 5)):
+        board = all_board[:n_cards]
+        if street != "preflop":
+            street_bet = [0] * n
+            if sum(1 for i in range(n) if not folded[i] and stacks[i] > 0) <= 1:
+                continue                  # (almost) everyone all-in: just deal the cards
+        current = (big + 1) % n if street == "preflop" else (button + 1) % n
+        acted = [False] * n
+        raises = 0
+        while True:
+            alive = [i for i in range(n) if not folded[i]]
+            top = max(street_bet)
+            waiting = [i for i in alive if stacks[i] > 0 and (not acted[i] or street_bet[i] < top)]
+            if len(alive) == 1 or not waiting:
+                break
+            if current not in waiting:
+                current = (current + 1) % n
+                continue
+            to_call = min(top - street_bet[current], stacks[current])
+            others = [i for i in alive if i != current]
+            max_raise = min(stacks[current] - to_call,
+                            max(stacks[i] + street_bet[i] - top for i in others))
+            can_raise = raises < MAX_RAISES and max_raise > 0
+            legal = ["check"] if to_call == 0 else ["fold", "call"]
+            if can_raise:
+                legal.append("raise")
+            state = {
+                "street": street, "hole": holes[current], "board": list(board), "pot": pot,
+                "to_call": to_call, "my_bet": street_bet[current], "opp_bet": top,
+                "my_stack": stacks[current], "opp_stack": max(stacks[i] for i in others),
+                "legal": legal, "min_raise": min(MIN_RAISE, max_raise) if can_raise else 0,
+                "max_raise": max_raise if can_raise else 0, "button": current == button,
+                "history": view(history, current),
+            }
+            action, amount, reason = ask(bots[current], state)
+            history.append((current, street, action, amount, reason))
+            if action == "fold":
+                folded[current] = True
+            else:
+                pay = to_call + (amount if action == "raise" else 0)
+                stacks[current] -= pay
+                street_bet[current] += pay
+                pot += pay
+                if action == "raise":
+                    raises += 1
+                    acted = [False] * n
+            acted[current] = True
+            current = (current + 1) % n
+        if sum(not f for f in folded) == 1:
+            break
+
+    alive = [i for i in range(n) if not folded[i]]
+    result = [-(STACK - stacks[i]) for i in range(n)]
+    if len(alive) == 1:
+        winners = alive
+    else:
+        scores = {i: score7(holes[i] + all_board) for i in alive}
+        best = max(scores.values())
+        winners = [i for i in alive if scores[i] == best]
+    for i in winners:
+        result[i] += pot / len(winners)
+    for seat in range(n):
+        if hasattr(bots[seat], "end_hand"):
+            bots[seat].end_hand(view(history, seat))
+    return result
+
+
+def table_worker(job):
+    """One table: me + 4 opponents drawn from the field, random seats, `hands` hands."""
+    seed, hands = job
+    random.seed(seed)
+    names = random.choices([n for _, n, _ in FIELD], weights=[w for _, _, w in FIELD], k=4)
+    players = [Guard(MyBot("Mein Bot", opponents=4))] + [Guard(build(n, opponents=4)) for n in names]
+    random.shuffle(players)
+    chips = {}
+    for h in range(hands):
+        result = play_table_hand(players, button=h % 5)
+        assert abs(sum(result)) < 1e-6, "chips not conserved"
+        for player, won in zip(players, result):
+            chips.setdefault(player.name, []).append(won)
+    return chips, [(p.name, p.stats) for p in players]
+
+
+def run_table(hands, per_table=50):
+    print(f"5-SPIELER-TISCH: {hands} Hände, alle {per_table} Hände ein neuer Tisch "
+          f"(4 Gegner zufällig aus dem Feld)\n")
+    jobs = [(random.randrange(10 ** 9), per_table) for _ in range(hands // per_table)]
+    with Pool() as pool:
+        results = pool.map(table_worker, jobs)
+    chips, checks = {}, {}
+    for table_chips, table_stats in results:
+        for name, values in table_chips.items():
+            chips.setdefault(name, []).extend(values)
+        for name, stats in table_stats:
+            add_stats(checks, name, stats)
+    print(f"{'Spieler':<19}{'Sitz-Hände':>11}{'Chips/100':>11}{'BB/100':>9}{'+/- (95%)':>11}")
+    for name in sorted(chips, key=lambda k: -summary(chips[k])[0]):
+        value, error = summary(chips[name])
+        mark = "  <-- ich" if name == "Mein Bot" else ""
+        print(f"{name:<19}{len(chips[name]):>11}{value:>+11.0f}{value / BIG_BLIND:>+9.1f}{error:>11.0f}{mark}")
+    print_checks(checks)
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in ("feld", "tisch"):
+    count = int(sys.argv[2]) if len(sys.argv) > 2 else (1500 if sys.argv[1] == "feld" else 3000)
+    if sys.argv[1] == "feld":
+        run_field(count)
+    else:
+        run_table(count)
+elif __name__ == "__main__":
     hands = int(sys.argv[1]) if len(sys.argv) > 1 else HANDS
     names = sys.argv[2:] or list(OPPONENTS)
     print(f"{hands} Hände pro Gegner, Blinds {SMALL_BLIND}/{BIG_BLIND}, Stack {STACK}\n")
