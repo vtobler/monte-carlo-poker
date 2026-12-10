@@ -1,43 +1,77 @@
 # monte-carlo-poker
 
-Estimating poker probabilities with Monte Carlo simulation in Python, built while preparing for the ETH Quant Finance Club's Monte Carlo Cup (algorithmic poker, December 2026).
+A No-Limit Texas Hold'em bot in Python (heads-up by default), built on Monte Carlo simulation. I wrote it while preparing for the ETH Quant Finance Club's Monte Carlo Cup (algorithmic poker, December 2026), starting from zero poker and almost zero Python.
 
 ## Idea
 
-Some probabilities are easy to calculate exactly, others (like the win chance of a poker hand against unknown cards) are not. Monte Carlo simulation estimates them by repeating a random experiment many times and counting how often an event happens.
+Some probabilities are easy to calculate exactly; others, like the win chance of a poker hand against unknown cards, are not. Monte Carlo simulation estimates them by repeating a random experiment many times and counting how often an event happens. The error shrinks roughly like 1/√n, so 4x more trials halve the noise.
 
-This project starts with cases where the exact answer is known, to check that the simulation works, and builds up to poker hand equity.
+The project starts with cases where the exact answer is known (to check the simulation), then builds up to hand equity and a full decision-making bot.
 
-## Warm-up (`warmup.py`)
+## How the bot decides
 
-Three simulations, each compared with the exact probability:
+1. **Win chance (equity)**
+   - Preflop: looked up in a precomputed table of all 169 starting hands (`preflop.json`, 2,000–10,000 trials per hand).
+   - After the flop: Monte Carlo simulation against random opponent hands (500 trials per decision), against one or more opponents.
+   - Against a *careful* opponent who bets: the simulation only gives him strong hands (a simple range model).
+2. **Decision**
+   - Nobody has bet: raise with a strong hand, otherwise check.
+   - Someone has bet: compare the win chance with the pot odds (`to_call / (pot + to_call)`): fold, call or raise.
+3. **Raise size**: all-in, pot, half pot or the minimum, depending on the win chance, always cut to the legal limits.
+4. **Opponent tracking**: counts how often the opponent bets after the flop. Below a threshold, he counts as careful, and his bets are read as strength.
+5. **Short stacks (optional)**: a push/fold chart for 2–25 big blinds, computed as a game-theory equilibrium (both players repeatedly best-respond to each other until neither can improve). Off by default.
 
-| Event | Exact | How it is derived |
-|---|---|---|
-| Two dice sum to 7 | 6/36 ≈ 0.1667 | 6 of 36 equally likely outcomes |
-| Two cards are a pair | 3/51 ≈ 0.0588 | after the first card, 3 of the 51 remaining match its rank |
-| Two cards are suited | 12/51 ≈ 0.2353 | after the first card, 12 of the 51 remaining share its suit |
+All tunable numbers live in `config.py`, including switches for the game format: number of opponents, a "survival mode" without all-ins (for tournaments), and the push/fold chart.
 
-Example run with 10,000 trials:
+## Files
 
-```
-Dice sum 7:   0.1623   exact: 0.1667
-Pocket pair:  0.0586   exact: 0.0588
-Suited:       0.2293   exact: 0.2353
-```
+| File | What it does |
+| --- | --- |
+| `warmup.py` | dice and card simulations compared with exact probabilities |
+| `cards.py` | deck and dealing |
+| `evaluator.py` | scores 5-card hands and finds the best 5 of 7 (the readable reference version) |
+| `fast7.py` | a faster best-of-7 scorer with identical results (about 7–10x faster), used in the simulations |
+| `equity.py` | win chance by Monte Carlo, vs one or more opponents |
+| `precompute.py` | builds the preflop table and saves it to `preflop.json` |
+| `pushfold.json` | the push/fold chart for short stacks |
+| `bot.py` | the brain: table lookup, range equity, decision, raise size, push/fold |
+| `config.py` | all settings in one place |
+| `tests.py` | checks every part of the bot and measures the time per decision |
 
-The estimates get closer to the exact values as the number of trials grows.
+The bot plugs into a game through a small "translator" file that converts the game's format (cards, money, answers) into the bot's format. Practice translators for seven different starter-kit formats are on the `practice-kit-*` branches.
 
 ## How to run
 
 ```
-python warmup.py
+python precompute.py   # once: builds preflop.json (a few minutes)
+python tests.py        # checks everything, prints OK / FAIL and the speed
+python warmup.py       # the original warm-up simulations
 ```
 
-Then enter the number of trials.
+## Warm-up results (`warmup.py`, 10,000 trials)
+
+| Event | Simulated | Exact | How it is derived |
+| --- | --- | --- | --- |
+| Two dice sum to 7 | 0.1623 | 6/36 ≈ 0.1667 | 6 of 36 equally likely outcomes |
+| Two cards are a pair | 0.0586 | 3/51 ≈ 0.0588 | after the first card, 3 of the 51 remaining match its rank |
+| Two cards are suited | 0.2293 | 12/51 ≈ 0.2353 | after the first card, 12 of the 51 remaining share its suit |
+
+## What I tested (and what didn't work)
+
+Results are against practice opponents written for training (a tight bot, an aggressive bot, and earlier versions of my own bot), not against real players.
+
+- Bigger raises with strong hands clearly increased winnings against both practice opponents.
+- The range model plus opponent tracking beat the previous version of the bot head-to-head in every test.
+- Bluffing (always, and only against opponents who fold a lot) and a simple one-step look-ahead did **not** give a clear improvement, so they are not in the bot.
+- The push/fold chart beat the normal bot head-to-head at 10 big blinds in 2 of 3 runs, but did worse against a very aggressive opponent, so it is off by default.
+- The fast evaluator gave identical results to the original on 50,000 random hands; a decision with 500 trials takes about 0.04 s on my laptop on battery.
+- Results over a few hundred hands are noisy; tests compared versions on the same cards to reduce luck.
+
+## How this was built
+
+I learned Python, poker and Git for this project with an AI tutor (Claude). I wrote the core bot myself and later rebuilt it from scratch twice for practice. The practice game engines and opponents, `tests.py`, the multi-opponent and survival extensions, the push/fold chart and the fast evaluator were written with AI help and reviewed line by line.
 
 ## Next steps
 
-- [ ] `cards.py`: deck and dealing
-- [ ] `evaluator.py`: compare poker hands
-- [ ] `equity.py`: win probability of any hand by simulation
+- Counterfactual Regret Minimisation (CFR) on Kuhn poker, the algorithm behind Libratus and Pluribus
+- Better opponent models: ranges that narrow with every bet across the streets
