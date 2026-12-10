@@ -67,6 +67,24 @@ Results are against practice opponents written for training (a tight bot, an agg
 - The fast evaluator gave identical results to the original on 50,000 random hands; a decision with 500 trials takes about 0.04 s on my laptop on battery.
 - Results over a few hundred hands are noisy; tests compared versions on the same cards to reduce luck.
 
+## Progress
+
+To see how much the bot improved during the week, I compared an old version with the current one in my own sparring simulation (`sparring.py`: heads-up, 100 big blinds deep, every deck played twice with the seats swapped to reduce luck).
+
+- **Old version** (8 Dec, commit `b66f6cf`): Monte Carlo equity with 50 trials per decision, always the minimum raise.
+- **Current version** (`main`, commit `c8c2d1e`).
+
+| Test | Old | New |
+| --- | --- | --- |
+| Mixed field (50 % simple, 30 % improved, 20 % strong bots; 3,000 hands per opponent) | −235 ± 17 BB/100 | +360 ± 24 BB/100 |
+| Head-to-head (3,000 hands) | | new beats old by +560 ± 72 BB/100 |
+
+BB/100 = big blinds won per 100 hands; ± is a 95 % range.
+
+Main reasons for the improvement: bet sizing (`raise_size`), the preflop table, opponent tracking, and more Monte Carlo trials thanks to the fast evaluator.
+
+Note: the opponents are my own sparring bots, not real competitors.
+
 ## How this was built
 
 I learned Python, poker and Git for this project with an AI tutor (Claude). I wrote the core bot myself and later rebuilt it from scratch twice for practice. The practice game engines and opponents, `tests.py`, the multi-opponent and survival extensions, the push/fold chart and the fast evaluator were written with AI help and reviewed line by line.
