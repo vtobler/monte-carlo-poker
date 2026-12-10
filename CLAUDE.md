@@ -9,22 +9,41 @@ KI ist erlaubt, aber ich muss jede Zeile erklären können, falls ich gewinne.
 - Erkläre alles ganz einfach, kurze Sätze, keine Fachwörter ohne Erklärung.
 - Mach nur KLEINE Änderungen. Zu jeder Änderung: 2 Sätze, was und warum.
 - Ändere nie etwas, das ich nicht verlangt habe.
-- Vor jeder Änderung: erinnere mich an einen Git-Commit, damit ich zurück kann.
+- Vor jeder Änderung: erinnere mich an einen Git-Commit oder ein Tag, damit ich zurück kann.
 - Nach jeder Änderung: `python tests.py` laufen lassen.
 - `main` muss immer funktionieren. Grössere Umbauten nur auf einem eigenen Branch.
 - Schreib keinen Code, den ich nicht verstehen kann. Einfach vor clever.
+- Eine Änderung kommt nur auf main, wenn sie im Sparring gegen das ganze Feld
+  klar besser ist und gegen keinen Gegnertyp deutlich schlechter.
 
 ## Was wir über den Cup wissen
 - Eigener, vorbereiteter Bot ist erlaubt, alles auf dem Laptop darf benutzt werden.
 - Starter Kit kommt am Tag, mit den Regeln (z.B. erlaubte Raise-Grössen).
 - Grundregeln bleiben gleich, pro Runde kommen Spezialregeln dazu.
-- 3 Runden, die letzte zählt mehr. Man kann ins Minus gehen (kein Ausscheiden).
+- 3 Runden, die letzte zählt mehr. Man kann ins Minus gehen (kein Ausscheiden, Cash-Format).
 - Spieler pro Tisch: unklar (heads-up oder mehrere Bots an einem Tisch).
 - Rangliste zeigt Siege/Niederlagen gegen jedes Team.
+- Die meisten Teams haben sich kaum vorbereitet: viele einfache KI-Bots erwartet.
+
+## Stand des Bots (main, 10.12. abends)
+- Smart-Bot: Preflop-Tabelle, Monte Carlo (TRIALS = 500), Ranges, Opponent Tracking, smarte Raises.
+- "Locker"-Zahlen aktiv: RAISE_FREE 0.52, RAISE_BET 0.57, HALF_POT_WIN 0.65,
+  POT_WIN 0.78, ALL_IN_WIN 0.88 (alte Werte stehen als Kommentar in config.py).
+- ACTIVE_OPPONENTS = True: am Tisch rechnet der Bot nur gegen Gegner, die noch in der Hand sind.
+  Heads-up ändert sich nichts.
+- Schalter standardmässig: OPPONENTS = 1, SURVIVAL = False, USE_PUSHFOLD = False.
+- Sparring-Ergebnis: gegen das Feld ca. +355 BB/100, gegen starke Bots etwa unentschieden,
+  am 5er-Tisch klar im Plus. 0 Abstürze, 0 ungültige Züge.
+
+## Sicherungen (Git-Tags)
+- `vor-locker`: mit active-opponents, alte Raise-Zahlen → `git checkout vor-locker`
+- `vor-locker-aktiv`: Bot ohne beide Änderungen → `git checkout vor-locker-aktiv`
+- Vor jeder Runde ein neues Tag: `git tag runde-1` und `git push origin runde-1`
 
 ## Codewörter
 - `REGEL: …` → Analyse: was ändert sich strategisch und im Code, welche Schalter in config.py
 - `KIT:` → Übersetzer zwischen Starter Kit und meinem Bot bauen
+- `SPARRING:` → meinen übersetzten Bot im neuen Kit gegen die Sparring-Bots spielen lassen
 - `CRASH:` + Fehler → Ursache finden, kleinste Lösung
 - `SPEED` → TRIALS ans Zeitlimit anpassen (mit tests.py messen)
 - `ROLLBACK` → Git-Befehle zurück zur letzten funktionierenden Version
@@ -39,8 +58,28 @@ Zuerst testen, dann anpassen.
 - `amount = max(amount, MIN_RAISE)` mit dem Minimum aus dem neuen Starter Kit
   (sonst wird "raise 0" ungültig)
 - Wenn Raise nicht erlaubt oder zu wenig Chips: call/check als Notlösung
-- Danach mit einem Probespiel testen
+- Am Tisch: Gegner zählen, die noch nicht gefoldet haben, und
+  `decide(..., opponents=opponents_in_hand(anzahl))` aufrufen. Heads-up: nichts tun.
+- Wenn mehrere Spieler am Tisch: OPPONENTS in config.py anpassen.
 - In tests.py Teil 8 den Dateinamen auf den neuen Übersetzer ändern (bisher captain.py)
+- Danach `python tests.py` und ein Probespiel / SPARRING:
+
+## Sparring (sparring.py)
+- `python sparring.py feld 3000`: mein Bot gegen ein gemischtes Feld (50 % einfach, 30 % verbessert, 20 % stark)
+- `python sparring.py tisch 6000`: 5-Spieler-Tisch
+- Achtung: "Normal" spielt jetzt mit den locker-Zahlen. "Smart locker" ist damit gleich wie mein Bot.
+- Unterschiede nur ernst nehmen, wenn sie grösser als die Unsicherheit (±) sind.
+
+## Strategie über die 3 Runden
+- Runde 1: Bot schnell und fehlerfrei zum Laufen bringen. Beobachten, gegen wen wir verlieren.
+- Runde 2: Aus Runde 1 lernen, Schalter an die Spezialregel anpassen.
+- Runde 3 (zählt mehr): nur Bewährtes, keine Experimente.
+  Falls wir vor Runde 3 weit hinten liegen: mehr Risiko überlegen.
+- Nach jeder Runde unten 2–3 Zeilen notieren: Regel, Änderung, Ergebnis.
+
+## Modelle
+- Standard: Opus 5.5. Für schwierige Regeln oder hartnäckige Fehler: /model → Fable.
+- Pro Runde ein neuer Chat, dieses Dokument wird automatisch geladen.
 
 ## Team
 - Teammate arbeitet nur auf seinem eigenen Branch.
@@ -48,5 +87,11 @@ Zuerst testen, dann anpassen.
 - main ist auf GitHub geschützt (Ruleset protect-main).
 
 ## Vor dem Cup
-- Auf main wechseln: `git switch main` (Sparring lief auf dem Branch `sparring`).
-- Vor jeder Runde ein Backup-Tag setzen: `git tag runde-1` und `git push origin runde-1`.
+- Auf main sein: `git switch main` und `git pull`.
+- Laptop laden, Ladekabel mitnehmen.
+- Zuerst `python tests.py` auf dem Cup-Laptop (SPEED prüfen).
+
+## Notizen pro Runde
+- Runde 1:
+- Runde 2:
+- Runde 3:
