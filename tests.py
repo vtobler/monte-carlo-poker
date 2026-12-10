@@ -8,7 +8,7 @@ import time
 
 from config import TRIALS, OPPONENTS
 from equity import equity
-from bot import TABLE, preflop_key, equity_range, raise_size, decide
+from bot import TABLE, preflop_key, equity_range, raise_size, decide, pushfold_move
 
 # ---- CHANGE THESE 2 THINGS FOR EACH KIT --------------------------------
 TRANSLATOR = "captain"          # the name of your translator file, without .py
@@ -85,12 +85,18 @@ check_true("decide with 5 opponents still gives 2 things", len(answer) == 2, ans
 check("survival mode: 0.95 is NOT all-in", raise_size(0.95, 20, survival=True), 20)
 check("normal mode: 0.95 IS all-in", raise_size(0.95, 20, survival=False), 10000)
 
-print("--- 7. to_tuple in", TRANSLATOR + ".py ---")
+print("--- 7. push/fold chart ---")
+check("AA at 10 BB: push", pushfold_move(aa, 10, False), "push")
+check("72o at 10 BB: fold", pushfold_move([(7, "c"), (2, "d")], 10, False), "fold")
+check("AA facing an all-in: call", pushfold_move(aa, 10, True), "call")
+check("72o facing an all-in: fold", pushfold_move([(7, "c"), (2, "d")], 10, True), "fold")
+
+print("--- 8. to_tuple in", TRANSLATOR + ".py ---")
 translator = __import__(TRANSLATOR)
 for card, expected in CARD_TESTS:
     check(f"to_tuple({card})", translator.to_tuple(card), expected)
 
-print("--- 8. speed (time limit!) ---")
+print("--- 9. speed (time limit!) ---")
 start = time.time()
 for _ in range(10):
     decide(aj, flop, 100, 40, trials=TRIALS, careful=True)

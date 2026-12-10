@@ -12,7 +12,8 @@ CONTENTS
                           otherwise -> equity
                     then: nobody bet -> raise or check
                           someone bet -> fold / raise / call (pot odds)
-  6. tests          run with: python bot.py  (or python tests.py for all tests)
+  6. pushfold_move  short stacks: all-in or fold (or call/fold vs an all-in), from pushfold.json
+  7. tests          run with: python bot.py  (or python tests.py for all tests)
 """
 
 import json
@@ -25,8 +26,9 @@ from config import TRIALS, OPPONENTS, SURVIVAL
 from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
 from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT
 
-# 1. the preflop table
+# 1. the preflop table (and the push/fold chart for short stacks)
 TABLE = json.load(open("preflop.json"))
+PUSHFOLD = json.load(open("pushfold.json"))   # {"10": {"push": [...keys], "call": [...keys]}, ...}
 
 
 # 2. my 2 cards -> table key
@@ -113,7 +115,23 @@ def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False, opponent
     return "call", 0                    # 3. worth paying, but not very strong -> call
 
 
-# 6. quick tests (python tests.py has all of them)
+# 6. short stacks: the game-theory push/fold chart (heads-up)
+def pushfold_move(my_cards, stack_bb, facing_raise):
+    """stack_bb: the smaller stack, in big blinds. facing_raise: did the opponent raise?
+    Returns "push" (all-in), "call" or "fold"."""
+    stack_bb = max(2, min(25, round(stack_bb)))   # the chart has 2 ... 25 big blinds
+    chart = PUSHFOLD[str(stack_bb)]
+    key = preflop_key(my_cards)
+    if facing_raise:
+        if key in chart["call"]:
+            return "call"
+        return "fold"
+    if key in chart["push"]:
+        return "push"
+    return "fold"
+
+
+# 7. quick tests (python tests.py has all of them)
 if __name__ == "__main__":
     print(preflop_key([(13, "h"), (14, "h")]))                       # 14,13,s
     print(decide([(14, "s"), (14, "h")], [], pot=75, to_call=25))    # ('raise', ...)

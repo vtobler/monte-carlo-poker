@@ -23,3 +23,7 @@ AGGRESSION_LIMIT = 0.5   # below this, the opponent counts as "careful"
 RANGE_MIN = 0.5          # careful opponent bets: his hands are at least this strong
 RANGE_MIN_BIG = 0.55     # careful opponent bets big: at least this strong
 BIG_BET = 0.33           # a bet is big if to_call > pot * this
+
+# --- Short stacks (push/fold chart) ---
+USE_PUSHFOLD = False     # True = use the push/fold chart when stacks are short (tournaments)
+SHORT_STACK_BB = 12      # at or below this many big blinds (preflop): use the push/fold chart
