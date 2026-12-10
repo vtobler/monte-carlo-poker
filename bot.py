@@ -12,6 +12,8 @@ CONTENTS
                           otherwise -> equity
                     then: nobody bet -> raise or check
                           someone bet -> fold / raise / call (pot odds)
+                          (anti-bluff, if switched on: heads-up flop vs an aggressive
+                           opponent, call up to CALL_MARGIN below the pot odds)
   5b. opponents_in_hand  at a table: only count opponents who have not folded
   6. pushfold_move  short stacks: all-in or fold (or call/fold vs an all-in), from pushfold.json
   7. tests          run with: python bot.py  (or python tests.py for all tests)
@@ -26,6 +28,7 @@ from equity import equity
 from config import TRIALS, OPPONENTS, SURVIVAL, ACTIVE_OPPONENTS
 from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
 from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT
+from config import LOOSEN_VS_AGGRO, CALL_MARGIN
 
 # 1. the preflop table (and the push/fold chart for short stacks)
 TABLE = json.load(open("preflop.json"))
@@ -86,7 +89,8 @@ def raise_size(win, pot, survival=SURVIVAL):
 
 
 # 5. the decision
-def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False, opponents=OPPONENTS):
+def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False, opponents=OPPONENTS,
+           aggressive=False):
     # Step 1: my win chance
     if board == [] and opponents == 1:
         win = TABLE[preflop_key(my_cards)]
@@ -109,7 +113,10 @@ def decide(my_cards, board, pot, to_call, trials=TRIALS, careful=False, opponent
 
     # Step 3: someone has bet
     need = to_call / (pot + to_call)    # pot odds: what I pay / pot after I pay
-    if win < need:                      # 1. too expensive? -> fold (always check this first)
+    margin = 0                          # anti-bluff: only heads-up, only on the flop, only if switched on
+    if LOOSEN_VS_AGGRO and aggressive and opponents == 1 and len(board) == 3:
+        margin = CALL_MARGIN
+    if win < need - margin:             # 1. too expensive? -> fold (always check this first)
         return "fold", 0
     if win > RAISE_BET:                 # 2. worth paying, and very strong? -> raise
         return "raise", raise_size(win, pot)

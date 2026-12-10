@@ -90,6 +90,17 @@ check("table of 4: never less than 1", opponents_in_hand(0, seats=4), 1)
 check("heads-up: always 1", opponents_in_hand(1, seats=1), 1)
 check("heads-up: always 1 (even with a wrong count)", opponents_in_hand(3, seats=1), 1)
 
+# anti-bluff: weak hand, big bet on the flop (pot odds need 50%, my win chance is about 30%)
+import bot
+check("anti-bluff OFF: aggressive changes nothing", decide(weak, flop, 100, 100, aggressive=True), ("fold", 0))
+saved = (bot.LOOSEN_VS_AGGRO, bot.CALL_MARGIN)
+bot.LOOSEN_VS_AGGRO, bot.CALL_MARGIN = True, 0.5     # switch on, with a huge margin for a clear test
+check("anti-bluff ON: aggressive -> call", decide(weak, flop, 100, 100, aggressive=True)[0], "call")
+check("anti-bluff ON: not aggressive -> fold", decide(weak, flop, 100, 100), ("fold", 0))
+check("anti-bluff ON: turn -> fold", decide(weak, flop + [(9, "h")], 100, 100, aggressive=True), ("fold", 0))
+check("anti-bluff ON: 5 opponents -> fold", decide(weak, flop, 100, 100, aggressive=True, opponents=5), ("fold", 0))
+bot.LOOSEN_VS_AGGRO, bot.CALL_MARGIN = saved           # back to the numbers in config.py
+
 print("--- 7. push/fold chart ---")
 check("AA at 10 BB: push", pushfold_move(aa, 10, False), "push")
 check("72o at 10 BB: fold", pushfold_move([(7, "c"), (2, "d")], 10, False), "fold")

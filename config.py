@@ -25,6 +25,11 @@ RANGE_MIN = 0.5          # careful opponent bets: his hands are at least this st
 RANGE_MIN_BIG = 0.55     # careful opponent bets big: at least this strong
 BIG_BET = 0.33           # a bet is big if to_call > pot * this
 
+# --- Anti-bluff (heads-up only, flop only) ---
+LOOSEN_VS_AGGRO = False  # True = vs an aggressive opponent, call a bit more often on the flop
+AGGRO_LIMIT = 0.6        # above this aggression, the opponent counts as "aggressive"
+CALL_MARGIN = 0.05       # then: call even if my win chance is up to 5% below the pot odds
+
 # --- Short stacks (push/fold chart) ---
 USE_PUSHFOLD = False     # True = use the push/fold chart when stacks are short (tournaments)
 SHORT_STACK_BB = 12      # at or below this many big blinds (preflop): use the push/fold chart

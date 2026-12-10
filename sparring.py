@@ -5,6 +5,7 @@ Run:   python sparring.py                 all opponents, 3000 hands each
        python sparring.py feld            heads-up vs the whole field, 1500 hands per type
        python sparring.py tisch           5-player tables with opponents from the field, 3000 hands
        python sparring.py feld 3000 locker   the same, but "me" = the locker variant
+       python sparring.py gegen 2000 Maniac Rivale "Calling Station"   anti-bluff off vs on
 
 This file does NOT change my bot. It only calls decide() from bot.py.
 
@@ -31,7 +32,7 @@ from bot import decide, TABLE, preflop_key
 from cards import make_deck
 from equity import equity
 from fast7 import score7
-from config import AGGRESSION_LIMIT, TRIALS
+from config import AGGRESSION_LIMIT, AGGRO_LIMIT, TRIALS
 
 
 # ---------------------------------------------------------------------------
@@ -186,7 +187,7 @@ class MyBot:
         self.turns = 0
         self.opp_bets = 0
 
-    def brain(self, cards, board, pot, to_call, careful, opponents):
+    def brain(self, cards, board, pot, to_call, careful, opponents, aggressive=False):
         """Call decide(). For the variants: use other numbers, then put the old ones back."""
         old = {}
         for name, value in self.settings.items():
@@ -194,9 +195,10 @@ class MyBot:
             setattr(bot, name, value)
         try:
             if opponents is None:
-                return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful)
+                return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful,
+                              aggressive=aggressive)
             return decide(cards, board, pot, to_call, trials=TRIALS, careful=careful,
-                          opponents=opponents)
+                          opponents=opponents, aggressive=aggressive)
         finally:
             for name, value in old.items():
                 setattr(bot, name, value)
@@ -209,11 +211,13 @@ class MyBot:
             if to_call > 0:
                 self.opp_bets += 1
         careful = self.turns > 0 and self.opp_bets / self.turns < AGGRESSION_LIMIT
+        aggressive = self.turns > 0 and self.opp_bets / self.turns > AGGRO_LIMIT
 
         opponents = self.opponents
         if self.active and opponents is not None:           # new: only the ones still in
             opponents = bot.opponents_in_hand(s["active_opponents"], opponents)
-        choice, amount = self.brain(s["hole"], s["board"], s["pot"], to_call, careful, opponents)
+        choice, amount = self.brain(s["hole"], s["board"], s["pot"], to_call, careful, opponents,
+                                    aggressive)
 
         if choice == "raise":
             if "raise" in s["legal"]:
@@ -606,7 +610,21 @@ def build(name, opponents=None):
         return Rival()
     if name == "Spiegel":
         return MyBot(name, None, opponents)
+    if name == "Maniac":
+        return Maniac()
     raise ValueError(name)
+
+
+class Maniac:
+    """Raises almost always, and big (3/4 pot, pot, 2x pot or all-in)."""
+    def __init__(self):
+        self.name = "Maniac"
+
+    def act(self, s):
+        if "raise" in s["legal"] and random.random() < 0.8:
+            size = random.choice([s["pot"] * 0.75, s["pot"], s["pot"] * 2, s["max_raise"]])
+            return "raise", legal_amount(s, size), "bluff"
+        return ("call", 0) if "call" in s["legal"] else ("check", 0)
 
 
 class Guard:
@@ -679,7 +697,32 @@ def hero(kind, opponents=None):
         return MyBot("Mein Bot (aktiv)", None, opponents, active=True)
     if kind == "locker-aktiv":
         return MyBot("Held: locker (aktiv)", LOOSE, opponents, active=True)
+    if kind == "antibluff":
+        return MyBot("Anti-Bluff an", {"LOOSEN_VS_AGGRO": True}, opponents)
     return MyBot("Mein Bot", None, opponents)
+
+
+# ---- short duel: one hero against a few opponents ----
+def versus_worker(job):
+    name, hands, kind = job
+    me, opponent = Guard(hero(kind)), Guard(build(name))
+    pair_results, _ = match(me, opponent, hands)
+    aggression = me.player.opp_bets / max(me.player.turns, 1)   # how aggressive he looked to me
+    return name, pair_results, me.stats, aggression
+
+
+def run_versus(hands, kinds, names):
+    """Every hero (e.g. normal and antibluff) against every opponent, all at the same time."""
+    jobs = [(name, hands, kind) for kind in kinds for name in names]
+    with Pool() as pool:
+        results = pool.map(versus_worker, jobs)
+    print(f"{hands} Hände pro Duell\n")
+    print(f"{'Gegner':<17}{'Held':<11}{'Chips/100':>11}{'BB/100':>9}{'+/- (95%)':>11}"
+          f"{'Aggr.':>7}{'Abst.':>7}{'ungült.':>8}")
+    for (name, _, kind), (_, pairs, stats, aggression) in sorted(zip(jobs, results), key=lambda x: x[0][0]):
+        chips, error = per_100(pairs)
+        print(f"{name:<17}{kind:<11}{chips:>+11.0f}{chips / BIG_BLIND:>+9.1f}{error:>11.0f}"
+              f"{aggression:>7.2f}{stats['crashes']:>7}{stats['illegal']:>8}")
 
 
 def field_worker(job):
@@ -838,7 +881,10 @@ def run_table(hands, kind="normal", per_table=50):
     print_checks(checks)
 
 
-if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in ("feld", "tisch"):
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "gegen":
+    # python sparring.py gegen 2000 Maniac Rivale "Calling Station"   (normal vs antibluff)
+    run_versus(int(sys.argv[2]), ["normal", "antibluff"], sys.argv[3:])
+elif __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in ("feld", "tisch"):
     count = int(sys.argv[2]) if len(sys.argv) > 2 else (1500 if sys.argv[1] == "feld" else 3000)
     kind = sys.argv[3] if len(sys.argv) > 3 else "normal"       # normal, locker, aktiv, locker-aktiv
     if sys.argv[1] == "feld":
