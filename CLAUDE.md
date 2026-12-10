@@ -63,6 +63,7 @@ Ein Bot, der läuft, schlägt einen perfekten Bot, der abstürzt.
 Zuerst testen, dann anpassen.
 
 ## Checkliste für jeden neuen Übersetzer (KIT:)
+- Starter Kit und Übersetzer in den Projektordner legen, damit `from bot import decide` funktioniert.
 - `amount = max(amount, MIN_RAISE)` mit dem Minimum aus dem neuen Starter Kit
   (sonst wird "raise 0" ungültig)
 - Wenn Raise nicht erlaubt oder zu wenig Chips: call/check als Notlösung
@@ -84,6 +85,12 @@ Zuerst testen, dann anpassen.
 - Runde 3 (zählt mehr): nur Bewährtes, keine Experimente.
   Falls wir vor Runde 3 weit hinten liegen: mehr Risiko überlegen.
 - Nach jeder Runde unten 2–3 Zeilen notieren: Regel, Änderung, Ergebnis.
+- Bei jedem KIT: und jeder neuen Regel auch fragen: Ändert die Regel die Strategie?
+  Beispiele: Raise-Limit → weniger Druck möglich, eher callen. Ante → mehr Geld im Pot,
+  aggressiver. Mehr Spieler → enger spielen. Kurze Stacks → Push/Fold prüfen.
+  Kurzes Zeitlimit → TRIALS runter.
+- Anpassen nur über Schalter in config.py. Neuer Code nur, wenn er getestet ist
+  (tests.py + SPARRING:).
 
 ## Modelle
 - Standard: Opus 5.5. Für schwierige Regeln oder hartnäckige Fehler: /model → Fable.
