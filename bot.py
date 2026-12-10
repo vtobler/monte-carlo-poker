@@ -20,7 +20,7 @@ import json
 import random
 
 from cards import make_deck
-from evaluator import best_score
+from fast7 import score7   # fast version of evaluator.best_score (same results)
 from equity import equity
 from config import TRIALS, OPPONENTS, SURVIVAL
 from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
@@ -64,8 +64,8 @@ def equity_range(my_cards, board, trials, min_strength, opponents=1):
         start = 2 * opponents
         full_board = board + deck[start:start + missing]
 
-        my_score = best_score(my_cards + full_board)
-        best_opp = max(best_score(hand + full_board) for hand in opponent_hands)
+        my_score = score7(my_cards + full_board)
+        best_opp = max(score7(hand + full_board) for hand in opponent_hands)
         if my_score > best_opp:
             wins += 1
         elif my_score == best_opp:

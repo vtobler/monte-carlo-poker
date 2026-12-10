@@ -5,7 +5,7 @@ OPPONENTS = 1            # how many opponents are in the hand (1 = heads-up)
 SURVIVAL = False         # True = tournament where busting is fatal: never go all-in
 
 # --- Monte Carlo trials ---
-TRIALS = 150             # trials per decision (depends on the time limit! check with tests.py)
+TRIALS = 500            # trials per decision (depends on the time limit! check with tests.py)
 TABLE_TRIALS = 2000      # trials per hand for the preflop table (precompute.py)
 
 # --- When to raise (win chance from 0 to 1) ---
