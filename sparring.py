@@ -609,7 +609,8 @@ class Guard:
     def __init__(self, player):
         self.player = player
         self.name = player.name
-        self.stats = {"decisions": 0, "crashes": 0, "illegal": 0, "slow": 0, "max_ms": 0.0, "error": ""}
+        self.stats = {"decisions": 0, "crashes": 0, "illegal": 0, "slow": 0, "max_ms": 0.0,
+                      "total_ms": 0.0, "error": ""}
 
     def act(self, s):
         self.stats["decisions"] += 1
@@ -622,6 +623,7 @@ class Guard:
             answer = ("fold", 0)
         ms = (time.perf_counter() - start) * 1000
         self.stats["max_ms"] = max(self.stats["max_ms"], ms)
+        self.stats["total_ms"] += ms
         self.stats["slow"] += ms > 300                # 0.3 s, the limit of kit 7
         action, amount = answer[0], answer[1]
         if (action not in s["legal"] or not isinstance(amount, int)
@@ -637,8 +639,8 @@ class Guard:
 def add_stats(total, name, stats):
     """Add up the Guard counts of all runs, per bot name."""
     old = total.setdefault(name, {"decisions": 0, "crashes": 0, "illegal": 0,
-                                  "slow": 0, "max_ms": 0.0, "error": ""})
-    for key in ("decisions", "crashes", "illegal", "slow"):
+                                  "slow": 0, "max_ms": 0.0, "total_ms": 0.0, "error": ""})
+    for key in ("decisions", "crashes", "illegal", "slow", "total_ms"):
         old[key] += stats[key]
     old["max_ms"] = max(old["max_ms"], stats["max_ms"])
     old["error"] = old["error"] or stats["error"]
@@ -646,10 +648,10 @@ def add_stats(total, name, stats):
 
 def print_checks(total):
     print(f"\nKontrolle: {'Bot':<18}{'Entscheid.':>11}{'Abstürze':>10}{'ungültig':>10}"
-          f"{'max ms':>8}{'> 0.3 s':>9}")
+          f"{'Ø ms':>7}{'max ms':>8}{'> 0.3 s':>9}")
     for name, st in total.items():
         print(f"           {name:<18}{st['decisions']:>11}{st['crashes']:>10}{st['illegal']:>10}"
-              f"{st['max_ms']:>8.0f}{st['slow']:>9}")
+              f"{st['total_ms'] / max(st['decisions'], 1):>7.1f}{st['max_ms']:>8.0f}{st['slow']:>9}")
     for name, st in total.items():
         if st["error"]:
             print(f"\nErster Absturz von {name}:\n{st['error']}")
