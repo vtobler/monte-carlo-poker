@@ -63,7 +63,9 @@ Ein Bot, der läuft, schlägt einen perfekten Bot, der abstürzt.
 Zuerst testen, dann anpassen.
 
 ## Checkliste für jeden neuen Übersetzer (KIT:)
-- Starter Kit und Übersetzer in den Projektordner legen, damit `from bot import decide` funktioniert.
+- Am Cup zuerst `git switch -c cup` (eigener Branch, main bleibt sauber).
+- Kit-Dateien und Übersetzer direkt neben bot.py legen (kein Unterordner),
+  damit `from bot import decide` funktioniert.
 - `amount = max(amount, MIN_RAISE)` mit dem Minimum aus dem neuen Starter Kit
   (sonst wird "raise 0" ungültig)
 - Wenn Raise nicht erlaubt oder zu wenig Chips: call/check als Notlösung
@@ -72,6 +74,10 @@ Zuerst testen, dann anpassen.
 - Wenn mehrere Spieler am Tisch: OPPONENTS in config.py anpassen.
 - In tests.py Teil 8 den Dateinamen auf den neuen Übersetzer ändern (bisher captain.py)
 - Danach `python tests.py` und ein Probespiel / SPARRING:
+- Am Ende jedes Matches eine kurze Statistik pro Gegner ausgeben
+  (wie oft er setzt, wie oft ich gegen ihn folde).
+- Idee: Wenn das Kit eine Gegner-ID liefert, das Tracking pro Gegner in einer Datei
+  speichern (Langzeit-Gedächtnis über die Runden).
 
 ## Sparring (sparring.py)
 - `python sparring.py feld 3000`: mein Bot gegen ein gemischtes Feld (50 % einfach, 30 % verbessert, 20 % stark)
