@@ -4,6 +4,7 @@ Run:   python sparring.py                 all opponents, 3000 hands each
        python sparring.py 600 Rivale      only the Rival, 600 hands
        python sparring.py feld            heads-up vs the whole field, 1500 hands per type
        python sparring.py tisch           5-player tables with opponents from the field, 3000 hands
+       python sparring.py feld 3000 locker   the same, but "me" = the locker variant
 
 This file does NOT change my bot. It only calls decide() from bot.py.
 
@@ -663,18 +664,25 @@ def summary(values):
 
 
 # ---- heads-up against every type of the field ----
+def hero(kind, opponents=None):
+    """Who plays as "me": my bot as it is, or the locker variant (for comparing)."""
+    if kind == "locker":
+        return MyBot("Held: locker", LOOSE, opponents)
+    return MyBot("Mein Bot", None, opponents)
+
+
 def field_worker(job):
     """One heads-up match (runs in its own process, so all types play at the same time)."""
-    name, hands = job
-    me, opponent = Guard(MyBot()), Guard(build(name))
+    name, hands, kind = job
+    me, opponent = Guard(hero(kind)), Guard(build(name))
     pair_results, _ = match(me, opponent, hands)
     return name, pair_results, me.stats, opponent.stats
 
 
-def run_field(hands_per_type):
-    print(f"FELD heads-up: {hands_per_type} Hände pro Gegnertyp\n")
+def run_field(hands_per_type, kind="normal"):
+    print(f"FELD heads-up: {hands_per_type} Hände pro Gegnertyp, Held: {kind}\n")
     with Pool() as pool:
-        results = pool.map(field_worker, [(name, hands_per_type) for _, name, _ in FIELD])
+        results = pool.map(field_worker, [(name, hands_per_type, kind) for _, name, _ in FIELD])
     checks = {}
     print(f"{'Gruppe':<12}{'Gegner':<19}{'Gewicht':>8}{'Chips/100':>11}{'BB/100':>9}{'+/- (95%)':>11}")
     groups = {}
@@ -682,7 +690,7 @@ def run_field(hands_per_type):
         chips, error = per_100(pairs)
         print(f"{group:<12}{name:<19}{weight:>8.0%}{chips:>+11.0f}{chips / BIG_BLIND:>+9.1f}{error:>11.0f}")
         groups.setdefault(group, []).append((weight, chips, error))
-        add_stats(checks, "Mein Bot", my_stats)
+        add_stats(checks, "Held (" + kind + ")", my_stats)
         add_stats(checks, name, opp_stats)
 
     # average weighted by how often each type appears (uncertainties add like this, too)
@@ -783,10 +791,10 @@ def play_table_hand(bots, button):
 
 def table_worker(job):
     """One table: me + 4 opponents drawn from the field, random seats, `hands` hands."""
-    seed, hands = job
+    seed, hands, kind = job
     random.seed(seed)
     names = random.choices([n for _, n, _ in FIELD], weights=[w for _, _, w in FIELD], k=4)
-    players = [Guard(MyBot("Mein Bot", opponents=4))] + [Guard(build(n, opponents=4)) for n in names]
+    players = [Guard(hero(kind, opponents=4))] + [Guard(build(n, opponents=4)) for n in names]
     random.shuffle(players)
     chips = {}
     for h in range(hands):
@@ -797,10 +805,11 @@ def table_worker(job):
     return chips, [(p.name, p.stats) for p in players]
 
 
-def run_table(hands, per_table=50):
+def run_table(hands, kind="normal", per_table=50):
     print(f"5-SPIELER-TISCH: {hands} Hände, alle {per_table} Hände ein neuer Tisch "
-          f"(4 Gegner zufällig aus dem Feld)\n")
-    jobs = [(random.randrange(10 ** 9), per_table) for _ in range(hands // per_table)]
+          f"(4 Gegner zufällig aus dem Feld), Held: {kind}\n")
+    random.seed(2026)      # fixed start: every run plays at the same tables (fair before/after)
+    jobs = [(random.randrange(10 ** 9), per_table, kind) for _ in range(hands // per_table)]
     with Pool() as pool:
         results = pool.map(table_worker, jobs)
     chips, checks = {}, {}
@@ -812,17 +821,18 @@ def run_table(hands, per_table=50):
     print(f"{'Spieler':<19}{'Sitz-Hände':>11}{'Chips/100':>11}{'BB/100':>9}{'+/- (95%)':>11}")
     for name in sorted(chips, key=lambda k: -summary(chips[k])[0]):
         value, error = summary(chips[name])
-        mark = "  <-- ich" if name == "Mein Bot" else ""
+        mark = "  <-- ich" if name.startswith(("Mein Bot", "Held")) else ""
         print(f"{name:<19}{len(chips[name]):>11}{value:>+11.0f}{value / BIG_BLIND:>+9.1f}{error:>11.0f}{mark}")
     print_checks(checks)
 
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in ("feld", "tisch"):
     count = int(sys.argv[2]) if len(sys.argv) > 2 else (1500 if sys.argv[1] == "feld" else 3000)
+    kind = sys.argv[3] if len(sys.argv) > 3 else "normal"       # "normal" or "locker"
     if sys.argv[1] == "feld":
-        run_field(count)
+        run_field(count, kind)
     else:
-        run_table(count)
+        run_table(count, kind)
 elif __name__ == "__main__":
     hands = int(sys.argv[1]) if len(sys.argv) > 1 else HANDS
     names = sys.argv[2:] or list(OPPONENTS)
