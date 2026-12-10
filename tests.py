@@ -62,9 +62,9 @@ check_true("vs strong hands is lower", strong < normal, f"normal {normal}, stron
 
 print("--- 4. raise_size ---")
 check("0.95 -> all-in amount", raise_size(0.95, 20), 10000)
-check("0.88 -> the pot", raise_size(0.88, 20), 20)
-check("0.80 -> half the pot", raise_size(0.80, 20), 10)
-check("0.70 -> 0 (minimum)", raise_size(0.70, 20), 0)
+check("0.83 -> the pot", raise_size(0.83, 20), 20)
+check("0.70 -> half the pot", raise_size(0.70, 20), 10)
+check("0.60 -> 0 (minimum)", raise_size(0.60, 20), 0)
 
 print("--- 5. decide ---")
 answer = decide(aa, [], 75, 25)

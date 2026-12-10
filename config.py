@@ -10,13 +10,13 @@ TRIALS = 500            # trials per decision (depends on the time limit! check 
 TABLE_TRIALS = 2000      # trials per hand for the preflop table (precompute.py)
 
 # --- When to raise (win chance from 0 to 1) ---
-RAISE_FREE = 0.6         # raise when nobody has bet
-RAISE_BET = 0.65         # raise when someone has bet
+RAISE_FREE = 0.52        # raise when nobody has bet          (before "locker": 0.6)
+RAISE_BET = 0.57         # raise when someone has bet         (before: 0.65)
 
 # --- How much to raise ---
-ALL_IN_WIN = 0.9         # from this win chance: all-in (not in survival mode)
-POT_WIN = 0.85           # from this win chance: raise the whole pot
-HALF_POT_WIN = 0.75      # from this win chance: raise half the pot
+ALL_IN_WIN = 0.88        # from this win chance: all-in (not in survival mode)   (before: 0.9)
+POT_WIN = 0.78           # from this win chance: raise the whole pot             (before: 0.85)
+HALF_POT_WIN = 0.65      # from this win chance: raise half the pot              (before: 0.75)
 ALL_IN_AMOUNT = 10000    # "as much as possible" (the translator cuts it to the limit)
 
 # --- Reading the opponent ---
