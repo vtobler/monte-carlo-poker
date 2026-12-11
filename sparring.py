@@ -461,7 +461,19 @@ class Rival:
                     self.post_raises += act == "raise"
 
 
+class Shover:
+    """Goes all-in in every hand, as soon as it can."""
+    def __init__(self):
+        self.name = "Shover"
+
+    def act(self, s):
+        if "raise" in s["legal"]:
+            return "raise", s["max_raise"], "all-in"
+        return ("call", 0) if "call" in s["legal"] else ("check", 0)
+
+
 OPPONENTS = {
+    "Shover": lambda: Shover(),
     "Anchor": lambda: Anchor(),
     "Gale": lambda: Gale(),
     "Spiegel": lambda: MyBot("Spiegel"),
@@ -535,6 +547,47 @@ def where_i_lose(records):
     for reason, n in sorted(rival_reasons.items(), key=lambda x: -x[1]):
         print(f"    {reason:<12} {n / my_folds:>5.0%}")
     print(f"  Bei {folded_better / max(my_folds, 1):.0%} meiner Folds hätte ich am Ende gewonnen.")
+
+
+def hand_name(key):
+    """ "14,13,s" -> "AKs",  "9,9,p" -> "99" """
+    letters = {14: "A", 13: "K", 12: "Q", 11: "J", 10: "T"}
+    high, low, kind = key.split(",")
+    name = letters.get(int(high), high) + letters.get(int(low), low)
+    return name if kind == "p" else name + kind
+
+
+def shover_report(records):
+    """With which starting hands do I call the Shover's all-in?"""
+    calls, folds = {}, {}          # hand -> how often
+    other = 0                      # I folded before his all-in, or I went all-in first
+    for my_seat, chips, info in records:
+        history = info["history"]
+        shoves = [i for i, (who, _, action, _, _) in enumerate(history)
+                  if who != my_seat and action == "raise"]
+        answers = [action for who, _, action, _, _ in history[shoves[0] + 1:]
+                   if who == my_seat] if shoves else []
+        if not answers:
+            other += 1
+            continue
+        key = preflop_key(info["holes"][my_seat])
+        counter = calls if answers[0] == "call" else folds
+        counter[key] = counter.get(key, 0) + 1
+
+    n_calls, n_folds = sum(calls.values()), sum(folds.values())
+    print(f"\nGegen das All-in des Shovers: {n_calls} Calls, {n_folds} Folds "
+          f"(Call-Quote {n_calls / max(n_calls + n_folds, 1):.0%}). "
+          f"Andere Hände (kein All-in gegen mich): {other}")
+    by_strength = sorted(set(calls) | set(folds), key=lambda k: -TABLE[k])
+    always = [hand_name(k) for k in by_strength if k not in folds]
+    never = [hand_name(k) for k in by_strength if k not in calls]
+    mixed = [f"{hand_name(k)} {calls[k]}/{calls[k] + folds[k]}"
+             for k in by_strength if k in calls and k in folds]
+    print("\n  Immer gecallt:\n   ", " ".join(always))
+    print("\n  Manchmal gecallt (Calls/Mal gesehen):\n   ", ", ".join(mixed))
+    print("\n  Nie gecallt:\n   ", " ".join(never))
+    if calls:
+        print(f"\n  Schwächste gecallte Hand: {hand_name(min(calls, key=lambda k: TABLE[k]))}")
 
 
 # ---------------------------------------------------------------------------
@@ -858,3 +911,5 @@ elif __name__ == "__main__":
         print(f"{opponent.name:<16}{chips:>+11.0f}{chips / BIG_BLIND:>+9.1f}{error:>12.0f}", flush=True)
         if name == "Rivale":
             where_i_lose(records)
+        if name == "Shover":
+            shover_report(records)
