@@ -7,7 +7,7 @@ ACTIVE_OPPONENTS = True  # True = at a table, only count opponents still in the 
 
 # --- Monte Carlo trials ---
 TRIALS = 500            # trials per decision (depends on the time limit! check with tests.py)
-TABLE_TRIALS = 2000      # trials per hand for the preflop table (precompute.py)
+TABLE_TRIALS = 100000    # trials per hand for the preflop table (precompute.py)   (before: 2000)
 
 # --- When to raise (win chance from 0 to 1) ---
 RAISE_FREE = 0.52        # raise when nobody has bet          (before "locker": 0.6)
