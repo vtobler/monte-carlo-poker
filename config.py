@@ -17,6 +17,7 @@ RAISE_BET = 0.57         # raise when someone has bet         (before: 0.65)
 ALL_IN_WIN = 0.88        # from this win chance: all-in (not in survival mode)   (before: 0.9)
 POT_WIN = 0.78           # from this win chance: raise the whole pot             (before: 0.85)
 HALF_POT_WIN = 0.65      # from this win chance: raise half the pot              (before: 0.75)
+MIX_SIZES = False        # True = between HALF_POT_WIN and POT_WIN: raise half or whole pot, by chance
 ALL_IN_AMOUNT = 10000    # "as much as possible" (the translator cuts it to the limit)
 
 # --- Reading the opponent ---

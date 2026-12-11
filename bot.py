@@ -26,7 +26,7 @@ from fast7 import score7   # fast version of evaluator.best_score (same results)
 from equity import equity
 from config import TRIALS, OPPONENTS, SURVIVAL, ACTIVE_OPPONENTS
 from config import RAISE_FREE, RAISE_BET, RANGE_MIN, RANGE_MIN_BIG, BIG_BET
-from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT
+from config import ALL_IN_WIN, POT_WIN, HALF_POT_WIN, ALL_IN_AMOUNT, MIX_SIZES
 
 # 1. the preflop table (and the push/fold chart for short stacks)
 HERE = os.path.dirname(os.path.abspath(__file__))   # the folder where bot.py is (works from anywhere)
@@ -83,6 +83,8 @@ def raise_size(win, pot, survival=SURVIVAL):
     elif win > POT_WIN:
         return pot
     elif win > HALF_POT_WIN:
+        if MIX_SIZES:                        # new: half or whole pot, 50/50 by chance
+            return random.choice([pot // 2, pot])
         return pot // 2
     return 0
 
