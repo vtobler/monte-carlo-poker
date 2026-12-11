@@ -6,7 +6,7 @@ Nothing here changes your bot: it only calls your functions and checks the answe
 """
 import time
 
-from config import TRIALS, OPPONENTS
+from config import TRIALS, OPPONENTS, MIX_SIZES
 from equity import equity
 from bot import TABLE, preflop_key, equity_range, raise_size, decide, pushfold_move, opponents_in_hand
 
@@ -63,7 +63,11 @@ check_true("vs strong hands is lower", strong < normal, f"normal {normal}, stron
 print("--- 4. raise_size ---")
 check("0.95 -> all-in amount", raise_size(0.95, 20), 10000)
 check("0.83 -> the pot", raise_size(0.83, 20), 20)
-check("0.70 -> half the pot", raise_size(0.70, 20), 10)
+if MIX_SIZES:     # switch on: by chance half (10) or whole pot (20), both must come up
+    sizes = {raise_size(0.70, 20) for _ in range(100)}
+    check("0.70 -> half or whole pot (MIX_SIZES)", sizes, {10, 20})
+else:
+    check("0.70 -> half the pot", raise_size(0.70, 20), 10)
 check("0.60 -> 0 (minimum)", raise_size(0.60, 20), 0)
 
 print("--- 5. decide ---")

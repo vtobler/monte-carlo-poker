@@ -169,6 +169,21 @@ Für die Jury, ganz einfach erklärt. Zu jedem Teil: was, warum, wie, getestet, 
 
 ---
 
+## 12. Mix-Sizes (gemischte Einsatzgrössen)
+
+**Was:** Bei einer mittelstarken Hand (Gewinnchance zwischen 65 % und 78 %) wählt der Bot zufällig: halber Pot oder ganzer Pot.
+
+**Warum:** Wenn der Bot immer gleich viel setzt, kann ein Gegner an der Grösse ablesen, wie stark meine Hand ist. Zudem: Gegner, die fast alles mitgehen, zahlen so öfter den ganzen Pot.
+
+**Wie:** Ein Schalter in `config.py` (`MIX_SIZES = True`). In `raise_size` wählt `random.choice([pot // 2, pot])` eine der beiden Grössen, 50 zu 50. Ausschalten mit `MIX_SIZES = False`, dann wieder immer der halbe Pot.
+*Beispiel:* Pot 200, Gewinnchance 70 % → mal Erhöhung um 100, mal um 200.
+
+**Getestet:** `tests.py` prüft, dass beide Grössen vorkommen. Im Sparring gegen das Feld, mit denselben Karten: +383 statt +362 Big Blinds pro 100 Hände (Unterschied +21 ± 16). Am meisten bringt es gegen einfache Bots, die viel callen. Gegen keinen Gegnertyp messbar schlechter. Kontrolllauf am 5er-Tisch: keine Abstürze, keine ungültigen Züge.
+
+**KI-Hilfe:** Die Idee und der Auftrag kamen von mir. Die KI (Claude) hat die 3 Zeilen Code und die Tests geschrieben, ich habe sie durchgegangen.
+
+---
+
 ## 5 Fragen, die eine Jury stellen könnte
 
 **1. Warum Monte Carlo und nicht exakt rechnen?**

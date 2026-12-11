@@ -1,7 +1,7 @@
 # Monte Carlo Cup – Anweisungen für Claude
 
 ## Wer ich bin
-Mathe-Studentin im 1. Semester an der ETH. Python-Anfängerin.
+Mathe-Studentin im 1. Semester an der ETH. 
 Dieser Bot spielt am Monte Carlo Cup (ETH Quant Finance Club, 11.12.2026).
 KI ist erlaubt, aber ich muss jede Zeile erklären können, falls ich gewinne.
 
@@ -12,7 +12,6 @@ KI ist erlaubt, aber ich muss jede Zeile erklären können, falls ich gewinne.
 - Vor jeder Änderung: erinnere mich an einen Git-Commit oder ein Tag, damit ich zurück kann.
 - Nach jeder Änderung: `python tests.py` laufen lassen.
 - `main` muss immer funktionieren. Grössere Umbauten nur auf einem eigenen Branch.
-- Schreib keinen Code, den ich nicht verstehen kann. Einfach vor clever.
 - Eine Änderung kommt nur auf main, wenn sie im Sparring gegen das ganze Feld
   klar besser ist und gegen keinen Gegnertyp deutlich schlechter.
 
@@ -31,6 +30,7 @@ KI ist erlaubt, aber ich muss jede Zeile erklären können, falls ich gewinne.
   POT_WIN 0.78, ALL_IN_WIN 0.88 (alte Werte stehen als Kommentar in config.py).
 - ACTIVE_OPPONENTS = True: am Tisch rechnet der Bot nur gegen Gegner, die noch in der Hand sind.
   Heads-up ändert sich nichts.
+- MIX_SIZES = True: zwischen halbem und ganzem Pot wird zufällig gewählt. Ausschalten mit MIX_SIZES = False.
 - Schalter standardmässig: OPPONENTS = 1, SURVIVAL = False, USE_PUSHFOLD = False.
 - Sparring-Ergebnis: gegen das Feld ca. +355 BB/100, gegen starke Bots etwa unentschieden,
   am 5er-Tisch klar im Plus. 0 Abstürze, 0 ungültige Züge.
