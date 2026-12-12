@@ -1,6 +1,6 @@
 # monte-carlo-poker
 
-A No-Limit Texas Hold'em bot in Python (heads-up by default), built on Monte Carlo simulation. I wrote it while preparing for the ETH Quant Finance Club's Monte Carlo Cup (algorithmic poker, December 2026), starting from zero poker and almost zero Python.
+A No-Limit Texas Hold'em bot in Python (heads-up by default), built on Monte Carlo simulation. I wrote it while preparing for the ETH Quant Finance Club's Monte Carlo Cup (algorithmic poker, December 2026).
 
 ## Idea
 
@@ -88,7 +88,7 @@ Note: the opponents are my own sparring bots, not real competitors.
 
 ## How this was built
 
-I started on 1 December 2026 with no poker knowledge and almost no Python. I used Claude
+I started this project on 1 December 2026 and used Claude
 (an AI model) as a tutor: it explained what I did not know yet, and I typed the code myself,
 step by step. That covers the core of this project: `warmup.py`, `cards.py`, `evaluator.py`,
 `equity.py`, `precompute.py`, `bot.py`, `config.py`, `fast7.py` and `tests.py`
