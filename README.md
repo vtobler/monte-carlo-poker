@@ -37,8 +37,9 @@ All tunable numbers live in `config.py`, including switches for the game format:
 | `bot.py` | the brain: table lookup, range equity, decision, raise size, push/fold |
 | `config.py` | all settings in one place |
 | `tests.py` | checks every part of the bot and measures the time per decision |
+| `sparring.py` | a small game engine with practice opponents to compare versions of the bot |
 
-The bot plugs into a game through a small "translator" file that converts the game's format (cards, money, answers) into the bot's format. Practice translators for seven different starter-kit formats are on the `practice-kit-*` branches.
+The bot plugs into a game through a small "translator" file that converts the game's format (cards, money, answers) into the bot's format.
 
 ## How to run
 
@@ -87,7 +88,19 @@ Note: the opponents are my own sparring bots, not real competitors.
 
 ## How this was built
 
-I learned Python, poker and Git for this project with an AI tutor (Claude). I wrote the core bot myself and later rebuilt it from scratch twice for practice. The practice game engines and opponents, `tests.py`, the multi-opponent and survival extensions, the push/fold chart and the fast evaluator were written with AI help and reviewed line by line.
+I started on 1 December 2026 with no poker knowledge and almost no Python. I used Claude
+(an AI model) as a tutor: it explained what I did not know yet, and I typed the code myself,
+step by step. That covers the core of this project: `warmup.py`, `cards.py`, `evaluator.py`,
+`equity.py`, `precompute.py`, `bot.py`, `config.py`, `fast7.py` and `tests.py`
+(commits from 1 to 10 December, midday).
+
+In the last evening and morning before the cup I worked faster with Claude Code, which wrote
+the code at my direction while I decided what to test and what to keep: `sparring.py`, the
+tuned raise numbers, `ACTIVE_OPPONENTS`, `MIX_SIZES`, the 100,000-trial preflop table and the
+notes `CLAUDE.md` and `ERKLAERBLATT.md`. These commits are marked "Co-Authored-By: Claude".
+
+The cup itself, played as a team, is documented in
+[monte-carlo-cup](https://github.com/vtobler/monte-carlo-cup).
 
 ## Next steps
 
